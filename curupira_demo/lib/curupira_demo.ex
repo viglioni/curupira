@@ -40,7 +40,7 @@ defmodule CurupiraDemo do
           IO.puts("Button clicked!")
           case DOM.query_selector(".message") do
             {:ok, msg} -> DOM.set_inner_text(msg, "Button was clicked at #{DateTime.utc_now()}")
-            :error -> :ok
+            {:error, _} -> :ok
           end
         end)
 
@@ -56,7 +56,7 @@ defmodule CurupiraDemo do
 
         :ok
 
-      :error ->
+      {:error, _} ->
         IO.puts("Warning: #app element not found in HTML")
         :ok
     end
