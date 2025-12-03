@@ -13,7 +13,13 @@ CurupiraJS is a complete Elixir-to-JavaScript compiler that lets you write front
 
 ## Installation
 
-### From Source (Recommended for Development)
+**Important:** You must install the template first before you can use `mix template curupira`.
+
+### Step 1: Install the Template
+
+The template is defined in `lib/curupira.ex` with `name: :curupira`. Installing it registers this name with Mix.
+
+#### From Source (Recommended for Development)
 
 ```bash
 cd packages/curupira_template
@@ -21,16 +27,29 @@ mix deps.get
 mix template.install
 ```
 
-### From Hex (When Published)
+This installs the template and makes it available as `mix template curupira` globally.
+
+#### From Hex (When Published)
 
 ```bash
 mix archive.install hex mix_templates
 mix template.install hex curupira
 ```
 
+### Step 2: Verify Installation
+
+```bash
+# List installed templates
+mix template
+
+# Should show: curupira - Template for client side rendered frontends using Elixir
+```
+
 ## Usage
 
 ### Create a New Project
+
+**After installing the template**, you can create new projects:
 
 ```bash
 mix template curupira my_app
@@ -39,7 +58,7 @@ cd my_app
 
 ### Or Use the Test App
 
-The repository includes a working example:
+The repository includes a working example (no template installation needed):
 
 ```bash
 cd packages/test_app
@@ -51,8 +70,16 @@ python3 -m http.server 8000
 
 ## Quick Start
 
+**Complete workflow from scratch:**
+
 ```bash
-# Create new project
+# 1. Install the template (one-time setup)
+cd packages/curupira_template
+mix deps.get
+mix template.install
+
+# 2. Create new project (can be done from any directory now)
+cd ~/projects  # or wherever you want
 mix template curupira my_awesome_app
 cd my_awesome_app
 
@@ -301,6 +328,21 @@ See the working example app at `packages/test_app/` which demonstrates:
 
 ## Troubleshooting
 
+### Template Not Found
+
+```bash
+# Error: mix template curupira not found
+# Solution: Install the template first
+
+cd packages/curupira_template
+mix deps.get
+mix template.install
+
+# Verify installation
+mix template
+# Should list: curupira - Template for client side rendered frontends using Elixir
+```
+
 ### JavaScript Not Generated
 
 ```bash
@@ -362,6 +404,54 @@ mix curupira_js.watch
 
 - **Elixir:** https://elixir-lang.org/
 - **MDN Web Docs:** https://developer.mozilla.org/
+
+## How It Works
+
+The template system uses [mix_templates](https://hex.pm/packages/mix_templates) to generate new projects.
+
+### Template Registration
+
+The template name is defined in `lib/curupira.ex`:
+
+```elixir
+defmodule Curupira do
+  use MixTemplates,
+    name: :curupira,                    # ← Template name used in `mix template curupira`
+    short_desc: "Template for client side rendered frontends using Elixir",
+    source_dir: "../template"           # ← Where template files are stored
+end
+```
+
+When you run `mix template.install`, this module is evaluated and the template is registered globally with the name `:curupira`.
+
+### Template Files
+
+Template files are stored in `template/$PROJECT_NAME$/`:
+
+```
+template/
+└── $PROJECT_NAME$/
+    ├── lib/
+    │   └── $PROJECT_NAME$.ex
+    ├── html/
+    │   └── index.html
+    ├── test/
+    ├── mix.exs
+    └── readme.org
+```
+
+Variables like `$PROJECT_NAME$` and `@project_name_camel_case` are automatically replaced when generating a new project.
+
+### Generation Process
+
+1. User runs: `mix template curupira my_app`
+2. Mix looks up the registered `:curupira` template
+3. Files from `template/$PROJECT_NAME$/` are copied
+4. Variables are replaced:
+   - `$PROJECT_NAME$` → `my_app`
+   - `@project_name_camel_case` → `MyApp`
+   - `@project_name` → `:my_app`
+5. New project is created in `my_app/` directory
 
 ## Contributing
 
