@@ -22,7 +22,7 @@ defmodule CurupiraWeb.MixProject do
   defp deps do
     [
       # Local dependency on curupira_js
-      {:curupira_js, path: "../curupira_script"},
+      {:curupira_js, path: "../curupira_js"},
 
       # Development dependencies
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},

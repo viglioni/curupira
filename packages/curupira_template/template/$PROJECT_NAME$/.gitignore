@@ -2,15 +2,29 @@
 /_build/
 /deps/
 *.ez
+/*.beam
+/config/*.secret.exs
+.elixir_ls/
 
 # Mix
 /mix.lock
 
-# Generated JavaScript
-/priv/static/
+# Node.js
+/frontend/node_modules/
+/frontend/npm-debug.log*
+/frontend/yarn-debug.log*
+/frontend/yarn-error.log*
+
+# Webpack output
+/frontend/dist/
+
+# Generated JavaScript bundle
+/frontend/js/elixir_bundle.js
 
 # Editor
 .DS_Store
+.vscode/
+.idea/
 *.swp
 *.swo
 *~

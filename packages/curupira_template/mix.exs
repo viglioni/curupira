@@ -21,7 +21,7 @@ defmodule Curupira.MixProject do
 
   defp deps do
     [
-      {:mix_templates, "~> 0.3.0"}
+      {:mix_templates, "~> 0.2.3"}
     ]
   end
 

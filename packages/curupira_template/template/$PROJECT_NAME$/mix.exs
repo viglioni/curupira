@@ -13,7 +13,7 @@ defmodule <%= @project_name_camel_case %>.MixProject do
       curupira_js: [
         # Entry module. Can also be a list of modules
         input: <%= @project_name_camel_case %>,
-        output: "priv/static/js/app.js"
+        output: "frontend/js/elixir_bundle.js"
       ]
     ]
   end
@@ -26,8 +26,8 @@ defmodule <%= @project_name_camel_case %>.MixProject do
 
   defp deps do
     [
-      {:curupira_js, path: "../curupira_script"},
-      {:curupira_web, path: "../curupira_web"},
+      {:curupira_js, path: "../packages/curupira_js"},
+      {:curupira_web, path: "../packages/curupira_web"},
       {:mix_test_watch, "~> 1.0", only: :dev, runtime: false},
       {:file_system, "~> 1.0", only: :dev}
     ]
