@@ -13,9 +13,12 @@ defmodule Mix.Tasks do
 
       # Get port from config
       port = Application.get_env(:curupira_demo, :port, 5050)
-      
+
       spawn(fn ->
-        System.cmd("npm", ["run", "dev"], env: [{"PORT", to_string(port)}], into: IO.stream(:stdio, :line))
+        System.cmd("npm", ["run", "dev"],
+          cd: "frontend",
+          env: [{"PORT", to_string(port)}],
+          into: IO.stream(:stdio, :line))
       end)
 
       # Keep the process running
