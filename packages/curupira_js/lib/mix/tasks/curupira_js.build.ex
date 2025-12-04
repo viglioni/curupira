@@ -121,25 +121,36 @@ defmodule Mix.Tasks.CurupiraJs.Build do
 
   # Copy runtime library files to output directory
   defp copy_runtime_library(output_path) do
-    # Get source directory (priv/javascript/lib in curupira_js package)
-    source_lib_dir = Application.app_dir(:curupira_js, "priv/javascript/lib")
-
     # Get destination directory (lib/ next to the output bundle)
     dest_dir = output_path |> Path.dirname() |> Path.join("lib")
 
     # Create destination directory
     File.mkdir_p!(dest_dir)
 
-    # Copy all .js files from source to destination
-    source_lib_dir
-    |> File.ls!()
-    |> Enum.filter(&String.ends_with?(&1, ".js"))
-    |> Enum.each(fn file ->
-      source_file = Path.join(source_lib_dir, file)
-      dest_file = Path.join(dest_dir, file)
-      File.cp!(source_file, dest_file)
-    end)
+    # Copy curupira_js runtime library
+    copy_js_files(Application.app_dir(:curupira_js, "priv/javascript/lib"), dest_dir)
+
+    # Copy curupira_web library if it's a dependency
+    if Code.ensure_loaded?(CurupiraWeb) do
+      curupira_web_js = Application.app_dir(:curupira_web, "js")
+      if File.exists?(curupira_web_js) do
+        copy_js_files(curupira_web_js, dest_dir)
+      end
+    end
 
     Mix.shell().info("  Runtime library: #{dest_dir}")
+  end
+
+  defp copy_js_files(source_dir, dest_dir) do
+    if File.exists?(source_dir) do
+      source_dir
+      |> File.ls!()
+      |> Enum.filter(&String.ends_with?(&1, ".js"))
+      |> Enum.each(fn file ->
+        source_file = Path.join(source_dir, file)
+        dest_file = Path.join(dest_dir, file)
+        File.cp!(source_file, dest_file)
+      end)
+    end
   end
 end

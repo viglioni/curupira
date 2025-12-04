@@ -5,4 +5,4 @@ import "../styles/main.scss";
 import App from "./elixir_bundle.js";
 
 // Initialize the application
-App.CurupiraDemoSimple.main();
+App.CurupiraDemo.main();

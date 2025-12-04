@@ -9,36 +9,72 @@ defmodule CurupiraJS.FFI do
   - **Type-safe bindings**: Declare argument and return types
   - **Struct wrappers**: Wrap JavaScript objects in Elixir structs with `__ref__` pattern
   - **Elixir idioms**: Returns `{:ok, result}` / `{:error, reason}` tuples
-  - **Inline or external JS**: Define JavaScript inline or reference external functions
+  - **Flexible implementation**: Inline JS, external JS paths, or separate JS files
 
   ## Example Usage
+
+  ### 1. External JavaScript Path
 
   ```elixir
   defmodule MyApp.Console do
     use CurupiraJS.FFI
 
-    # Simple JS function call
+    # Call existing JS function
     ffi :log,
       js_path: "console.log",
-      args: [any()],
+      args: [:any],
       returns: :ok
-
-    # Custom JavaScript implementation
-    ffi :fetch_json,
-      args: [string()],
-      returns: {:result, map()},
-      js: \"\"\"
-      async (url) => {
-        try {
-          const response = await fetch(url);
-          const data = await response.json();
-          return { ok: true, data };
-        } catch (error) {
-          return { ok: false, error: error.message };
-        }
-      }
-      \"\"\"
   end
+  ```
+
+  ### 2. Inline JavaScript
+
+  ```elixir
+  defmodule MyApp.Math do
+    use CurupiraJS.FFI
+
+    # Inline implementation
+    ffi :add,
+      args: [:integer, :integer],
+      returns: :integer,
+      js: "(a, b) => a + b"
+  end
+  ```
+
+  ### 3. External JavaScript File (Library Pattern)
+
+  Best for libraries - Elixir defines types, JavaScript implements logic:
+
+  ```elixir
+  # lib/curupira_web/dom.ex
+  defmodule CurupiraWeb.DOM do
+    use CurupiraJS.FFI
+
+    # Just type signatures - implementations in separate .js file
+    ffi :query_selector,
+      args: [:string],
+      returns: {:option, :any}
+
+    ffi :create_element,
+      args: [:string],
+      returns: {:ok, :any}
+  end
+  ```
+
+  ```javascript
+  // priv/javascript/curupira_web.js
+  export const CurupiraWeb = {
+    DOM: {
+      query_selector: (selector) => {
+        const el = document.querySelector(selector);
+        return el ? { ok: el } : { error: 'not_found' };
+      },
+
+      create_element: (tagName) => {
+        return { ok: document.createElement(tagName) };
+      }
+    }
+  };
   ```
 
   ## Struct Wrappers
@@ -171,12 +207,6 @@ defmodule CurupiraJS.FFI do
     arg_vars = for i <- 0..(length(args) - 1), do: Macro.var(:"arg#{i}", Elixir)
 
     quote do
-      # Validate options
-      unless Keyword.has_key?(unquote(opts), :js_path) or Keyword.has_key?(unquote(opts), :js) do
-        raise ArgumentError,
-              "FFI function #{unquote(name)} must specify either :js_path or :js option"
-      end
-
       # Store FFI function metadata
       @ffi_functions {unquote(name), unquote(opts)}
 
@@ -186,7 +216,11 @@ defmodule CurupiraJS.FFI do
       @doc """
       FFI binding to JavaScript.
 
-      #{if Keyword.has_key?(unquote(opts), :js_path), do: "Calls: `#{Keyword.get(unquote(opts), :js_path)}`"}
+      #{cond do
+        Keyword.has_key?(unquote(opts), :js_path) -> "Calls: `#{Keyword.get(unquote(opts), :js_path)}`"
+        Keyword.has_key?(unquote(opts), :js) -> "Inline JavaScript implementation"
+        true -> "External JavaScript function: `#{unquote(name)}`"
+      end}
 
       Args: #{inspect(Keyword.get(unquote(opts), :args, []))}
       Returns: #{inspect(Keyword.get(unquote(opts), :returns, :any))}

@@ -12,7 +12,7 @@ defmodule CurupiraDemo.MixProject do
       # CurupiraJS configuration
       curupira_js: [
         # Entry module. Can also be a list of modules
-        input: CurupiraDemoSimple,
+        input: CurupiraDemo,
         output: "frontend/js/elixir_bundle.js"
       ]
     ]

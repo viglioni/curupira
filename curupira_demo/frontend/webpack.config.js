@@ -25,7 +25,7 @@ module.exports = (env, argv) => {
         },
         {
           test: /\.s[ac]ss$/i,
-          use: ["style-loader", "css-loader", "sass-loader"]
+          use: ["style-loader", "css-loader", "postcss-loader", "sass-loader"]
         }
       ]
     },
@@ -45,7 +45,8 @@ module.exports = (env, argv) => {
       }),
       new CopyWebpackPlugin({
         patterns: [
-          { from: "styles", to: "styles", noErrorOnMissing: true }
+          { from: "styles", to: "styles", noErrorOnMissing: true },
+          { from: "static", to: "static", noErrorOnMissing: true }
         ]
       })
     ],
@@ -57,7 +58,14 @@ module.exports = (env, argv) => {
       port: port,
       hot: true,
       open: true,
-      historyApiFallback: true
+      historyApiFallback: true,
+      watchFiles: {
+        paths: ['js/**/*.js', 'styles/**/*.scss', 'index.html', 'static/**/*'],
+        options: {
+          usePolling: false,
+        }
+      },
+      liveReload: true
     }
   };
 };
