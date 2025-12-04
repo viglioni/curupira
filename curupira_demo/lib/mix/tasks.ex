@@ -35,10 +35,15 @@ defmodule Mix.Tasks do
 
     defp watch_loop do
       receive do
-        {_pid, _ref, :file_event, {path, _events}} ->
+        {_pid, _ref, :file_event, {path, events}} ->
           if String.ends_with?(path, ".ex") or String.ends_with?(path, ".exs") do
-            Logger.info("File changed: #{path}")
-            Logger.info("Rebuilding...")
+            Logger.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+            Logger.info("📝 File changed: #{path}")
+            Logger.info("🔧 Events: #{inspect(events)}")
+            Logger.info("🔄 Rebuilding...")
+
+            # Small delay to ensure file is fully written
+            Process.sleep(100)
 
             # Recompile Elixir
             Mix.Task.rerun("compile")
@@ -47,11 +52,13 @@ defmodule Mix.Tasks do
             Mix.Task.rerun("curupira_js.build")
 
             Logger.info("✓ Build complete")
+            Logger.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
           end
 
           watch_loop()
 
-        _ ->
+        msg ->
+          Logger.debug("Received: #{inspect(msg)}")
           watch_loop()
       end
     end
