@@ -8,11 +8,12 @@ export const IO = {
   /**
    * Writes a message to standard output (console)
    *
-   * @param {*} message - The message to print (converted to string)
+   * @param {*} message - The message to print
    * @returns {:ok} - Always returns :ok atom
    */
   puts(message) {
-    console.log(String(message));
+    // Don't convert to string - let console.log handle objects properly
+    console.log(message);
     return Symbol.for("ok");
   },
 
@@ -35,7 +36,8 @@ export const IO = {
    * @returns {:ok} - Always returns :ok atom
    */
   warn(message) {
-    console.warn(String(message));
+    // Don't convert to string - let console.warn handle objects properly
+    console.warn(message);
     return Symbol.for("ok");
   }
 };

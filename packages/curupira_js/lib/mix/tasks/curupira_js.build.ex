@@ -132,7 +132,17 @@ defmodule Mix.Tasks.CurupiraJs.Build do
 
     # Copy curupira_web library if it's a dependency
     if Code.ensure_loaded?(CurupiraWeb) do
-      curupira_web_js = Application.app_dir(:curupira_web, "js")
+      # For local path dependencies, find the actual source directory
+      curupira_web_js = case Mix.Project.deps_paths()[:curupira_web] do
+        nil ->
+          # Hex dependency - use _build
+          Path.join(:code.lib_dir(:curupira_web), "js")
+
+        path ->
+          # Local path dependency - use source directory
+          Path.join(path, "js")
+      end
+
       if File.exists?(curupira_web_js) do
         copy_js_files(curupira_web_js, dest_dir)
       end

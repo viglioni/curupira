@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git commit -m \"$(cat <<''''EOF''''\nfeat(curupira_script): implement source maps (Phase 2 complete!)\n\n## Source Maps Implementation ✨\n\n- Generate Source Map v3 format compliant maps\n- Default enabled in dev/test, disabled in prod\n- Configurable via `source_maps: true/false` option\n- Extracts source file paths from BEAM debug info\n- Supports both relative and absolute paths\n\n## Features\n\n- **Source Map v3 Format**: Standard compliant JSON maps\n- **Original File References**: Maps point to `.ex` source files\n- **Smart Path Detection**: Uses relative paths when available\n- **Graceful Fallbacks**: Constructs paths from module names if needed\n- **Production Ready**: Disabled by default in prod builds\n\n## Test Results\n\nAll 86 tests passing! 🎉\n- Phase 1: 100% ✅\n- Phase 2: 100% ✅ (including source maps)\n- HTTP client: 100% ✅\n\n## Implementation Details\n\n### Source Map Structure\n```elixir\n%{\n  version: 3,\n  file: \"Elixir.Module.js\",\n  sourceRoot: \"\",\n  source: \"lib/module.ex\",\n  sources: [\"lib/module.ex\"],\n  names: [],\n  mappings: \"\"  # Basic implementation (valid per spec)\n}\n```\n\n### Future Enhancements\n- VLQ line mappings for precise debugging\n- Write .map files to disk\n- Inline source map references in JS\n- Embedded source content\n\n🤖 Generated with Claude Code\nhttps://claude.com/claude-code\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\")",
+      "Bash(env MIX_ENV=test elixirc -pa _build/test/lib/*/ebin -o . test/fixtures/json_module.ex)",
+      "Bash(mix:*)",
+      "Bash(MIX_ENV=test mix test --trace)",
+      "Bash(env MIX_ENV=test iex -S mix -e \"alias CurupiraJS.Compiler; {:ok, result} = Compiler.compile(Fixtures.FFIExample, source_maps: false); IO.puts(hd(result.output_files).content)\")",
+      "Bash(env MIX_ENV=test mix run -e \"alias CurupiraJS.Compiler; {:ok, result} = Compiler.compile(Fixtures.FFIExample, source_maps: false); IO.puts(hd(result.output_files).content)\")",
+      "Bash(env MIX_ENV=test mix test --exclude integration --exclude e2e --exclude mix_task --exclude mix_compiler --max-cases=1)",
+      "Bash(ls template/$PROJECT_NAME$/)",
+      "Bash(ls:*)",
+      "Bash(git add:*)",
+      "Bash(cat:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

@@ -17,4 +17,4 @@ export { Range } from './range.js';
 export { JSON } from './json.js';
 export { HTTP, HTTPResponse } from './http.js';
 export { IO } from './io.js';
-export { Elixir } from './elixir.js';
+export { Elixir, ElixirHelpers } from './elixir.js';

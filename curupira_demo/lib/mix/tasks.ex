@@ -35,8 +35,15 @@ defmodule Mix.Tasks do
 
     defp watch_loop do
       receive do
-        {_pid, _ref, :file_event, {path, events}} ->
-          if String.ends_with?(path, ".ex") or String.ends_with?(path, ".exs") do
+        {:file_event, _pid, {path, events}} ->
+          # Filter out Emacs/editor temp files and only process real .ex/.exs files
+          basename = Path.basename(path)
+          is_real_file = (String.ends_with?(path, ".ex") or String.ends_with?(path, ".exs")) and
+                        not String.starts_with?(basename, ".#") and
+                        not String.starts_with?(basename, "#") and
+                        not String.ends_with?(basename, "~")
+
+          if is_real_file and (:modified in events or :inodemetamod in events) do
             Logger.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
             Logger.info("📝 File changed: #{path}")
             Logger.info("🔧 Events: #{inspect(events)}")

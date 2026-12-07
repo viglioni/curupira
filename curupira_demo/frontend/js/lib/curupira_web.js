@@ -5,21 +5,31 @@
  * This file is copied to the output directory during build.
  */
 
+// NOTE: When developing FFI functions, import ElixirHelpers from the runtime library:
+// import { ElixirHelpers } from './index.js';
+// const { atom, tuple, ok, error } = ElixirHelpers;
+//
+// But since this file is standalone and copied to different locations,
+// we define inline helpers here:
+
+const atom = (name) => Symbol.for(name);
+const ok = (value) => ({ __tuple__: true, values: [Symbol.for("ok"), value] });
+const error = (reason) => ({ __tuple__: true, values: [Symbol.for("error"), reason] });
+const tuple = (...elements) => ({ __tuple__: true, values: elements });
+
 export const CurupiraWeb = {
   DOM: {
     // Query selector
     query_selector: (selector) => {
       const el = document.querySelector(selector);
-      if (!el) return { error: Symbol.for("not_found") };
-      return {
-        ok: true,
-        value: {
-          tag_name: el.tagName.toLowerCase(),
-          id: el.id || null,
-          class_name: el.className || null,
-          __ref__: el
-        }
-      };
+      if (!el) return error(atom("not_found"));
+
+      return ok({
+        tag_name: el.tagName.toLowerCase(),
+        id: el.id || null,
+        class_name: el.className || null,
+        __ref__: el
+      });
     },
 
     // Query selector all
@@ -34,18 +44,16 @@ export const CurupiraWeb = {
     },
 
     // Get element by ID
-    get_by_id: (id) => {
+    get_element_by_id: (id) => {
       const el = document.getElementById(id);
-      if (!el) return { error: Symbol.for("not_found") };
-      return {
-        ok: true,
-        value: {
-          tag_name: el.tagName.toLowerCase(),
-          id: el.id || null,
-          class_name: el.className || null,
-          __ref__: el
-        }
-      };
+      if (!el) return error(atom("not_found"));
+
+      return ok({
+        tag_name: el.tagName.toLowerCase(),
+        id: el.id || null,
+        class_name: el.className || null,
+        __ref__: el
+      });
     },
 
     // Get elements by tag name
@@ -63,13 +71,13 @@ export const CurupiraWeb = {
     create_element: (tagName) => {
       const el = document.createElement(tagName);
       return {
-        ok: true,
-        value: {
+        __tuple__: true,
+        values: [Symbol.for("ok"), {
           tag_name: el.tagName.toLowerCase(),
           id: el.id || null,
           class_name: el.className || null,
           __ref__: el
-        }
+        }]
       };
     },
 
@@ -101,7 +109,16 @@ export const CurupiraWeb = {
     // Get attribute
     get_attribute: (element, name) => {
       const value = element.__ref__.getAttribute(name);
-      return value === null ? { error: Symbol.for("not_found") } : { ok: true, value };
+      if (value === null) {
+        return {
+          __tuple__: true,
+          values: [Symbol.for("error"), Symbol.for("not_found")]
+        };
+      }
+      return {
+        __tuple__: true,
+        values: [Symbol.for("ok"), value]
+      };
     },
 
     // Remove attribute
@@ -195,7 +212,16 @@ export const CurupiraWeb = {
     // Get dataset
     get_dataset: (element, key) => {
       const value = element.__ref__.dataset[key];
-      return value === undefined ? null : value;
+      if (value === undefined) {
+        return {
+          __tuple__: true,
+          values: [Symbol.for("error"), Symbol.for("not_found")]
+        };
+      }
+      return {
+        __tuple__: true,
+        values: [Symbol.for("ok"), value]
+      };
     },
 
     // Focus
@@ -292,7 +318,17 @@ export const CurupiraWeb = {
     },
 
     get_event_value: (event) => {
-      return event.target.value;
+      const value = event.target?.value;
+      if (value === undefined || value === null) {
+        return {
+          __tuple__: true,
+          values: [Symbol.for("error"), Symbol.for("not_found")]
+        };
+      }
+      return {
+        __tuple__: true,
+        values: [Symbol.for("ok"), value]
+      };
     },
 
     get_event_checked: (event) => {
@@ -303,17 +339,20 @@ export const CurupiraWeb = {
     get_checkbox_by_id: (id) => {
       const el = document.getElementById(id);
       if (!el || el.type !== 'checkbox') {
-        return { error: Symbol.for("not_found") };
+        return {
+          __tuple__: true,
+          values: [Symbol.for("error"), Symbol.for("not_found")]
+        };
       }
       return {
-        ok: true,
-        value: {
+        __tuple__: true,
+        values: [Symbol.for("ok"), {
           tag_name: 'input',
           id: el.id || null,
           class_name: el.className || null,
           checked: el.checked,
           __ref__: el
-        }
+        }]
       };
     },
 
@@ -321,6 +360,111 @@ export const CurupiraWeb = {
       const el = element.__ref__;
       el.checked = !el.checked;
       return { ...element, checked: el.checked };
+    },
+
+    // Helper: Update multiple properties at once
+    update: (element, updates) => {
+      let result = element;
+
+      for (const update of updates) {
+        const [key, value] = update.__tuple__ ? update.values : [update[0], update[1]];
+        const keyStr = typeof key === 'symbol' ? key.description : String(key);
+
+        switch (keyStr) {
+          // Content updates
+          case 'inner_html':
+            result = CurupiraWeb.DOM.set_inner_html(result, value);
+            break;
+          case 'inner_text':
+          case 'text_content':
+            result = CurupiraWeb.DOM.set_inner_text(result, value);
+            break;
+
+          // Attribute updates
+          case 'class':
+            result = CurupiraWeb.DOM.set_attribute(result, 'class', value);
+            break;
+          case 'id':
+            result = CurupiraWeb.DOM.set_attribute(result, 'id', value);
+            break;
+          case 'value':
+            result = CurupiraWeb.DOM.set_attribute(result, 'value', value);
+            break;
+          case 'attribute':
+            const [attrName, attrValue] = value.__tuple__ ? value.values : value;
+            result = CurupiraWeb.DOM.set_attribute(result, attrName, attrValue);
+            break;
+
+          // Class manipulation
+          case 'classes':
+            result = CurupiraWeb.DOM.add_classes(result, value);
+            break;
+          case 'add_class':
+            result = CurupiraWeb.DOM.add_class(result, value);
+            break;
+          case 'remove_class':
+            result = CurupiraWeb.DOM.remove_class(result, value);
+            break;
+          case 'toggle_class':
+            result = CurupiraWeb.DOM.toggle_class(result, value);
+            break;
+
+          // Style updates
+          case 'style':
+            if (typeof value === 'object' && value.__tuple__) {
+              // Tuple {property, value}
+              const [prop, val] = value.values;
+              result = CurupiraWeb.DOM.set_style(result, prop, val);
+            } else if (typeof value === 'object') {
+              // Map
+              result = CurupiraWeb.DOM.set_styles(result, value);
+            }
+            break;
+
+          // Dataset updates
+          case 'dataset':
+            const [dataKey, dataValue] = value.__tuple__ ? value.values : value;
+            result = CurupiraWeb.DOM.set_dataset(result, dataKey, dataValue);
+            break;
+
+          // Event handlers
+          case 'on_click':
+            result = CurupiraWeb.DOM.on_click(result, value);
+            break;
+          case 'on_change':
+            result = CurupiraWeb.DOM.on_change(result, value);
+            break;
+          case 'on_input':
+            result = CurupiraWeb.DOM.on_input(result, value);
+            break;
+          case 'on_submit':
+            result = CurupiraWeb.DOM.on_submit(result, value);
+            break;
+          case 'on_keydown':
+            result = CurupiraWeb.DOM.on_keydown(result, value);
+            break;
+          case 'on_keyup':
+            result = CurupiraWeb.DOM.on_keyup(result, value);
+            break;
+          case 'on_mouseenter':
+            result = CurupiraWeb.DOM.on_mouseenter(result, value);
+            break;
+          case 'on_mouseleave':
+            result = CurupiraWeb.DOM.on_mouseleave(result, value);
+            break;
+          case 'on_focus':
+            result = CurupiraWeb.DOM.on_focus(result, value);
+            break;
+          case 'on_blur':
+            result = CurupiraWeb.DOM.on_blur(result, value);
+            break;
+
+          default:
+            console.warn(`Unknown property: ${keyStr}`);
+        }
+      }
+
+      return result;
     }
   }
 };

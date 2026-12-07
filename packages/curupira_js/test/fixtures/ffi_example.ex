@@ -5,7 +5,7 @@ defmodule Fixtures.FFIExample do
   ffi :random,
     js_path: "Math.random",
     args: [],
-    returns: :any
+    returns: :number
 
   # Inline JS function with arguments
   ffi :add,

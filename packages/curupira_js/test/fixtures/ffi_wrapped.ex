@@ -41,8 +41,8 @@ defmodule Fixtures.FFIWrapped do
   # Set fill style - takes wrapped struct, returns new wrapped struct
   # This demonstrates the immutable facade over mutable JS
   ffi :set_fill_style,
-    args: [t(), :string],
-    returns: t(),
+    args: [__MODULE__.t(), :string],
+    returns: __MODULE__.t(),
     wrapper: true,
     js: """
     (ctx, color) => {
@@ -52,8 +52,8 @@ defmodule Fixtures.FFIWrapped do
 
   # Draw rectangle - takes wrapped struct, mutates underlying JS, returns updated struct
   ffi :fill_rect,
-    args: [t(), :integer, :integer, :integer, :integer],
-    returns: t(),
+    args: [__MODULE__.t(), :integer, :integer, :integer, :integer],
+    returns: __MODULE__.t(),
     wrapper: true,
     js: """
     (ctx, x, y, w, h) => {

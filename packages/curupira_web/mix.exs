@@ -9,7 +9,10 @@ defmodule CurupiraWeb.MixProject do
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       description: "Web/DOM bindings for CurupiraJS - Elixir to JavaScript transpiler",
-      package: package()
+      package: package(),
+      # Include js/ directory in builds
+      compilers: Mix.compilers(),
+      prune_code_paths: false
     ]
   end
 
@@ -23,6 +26,9 @@ defmodule CurupiraWeb.MixProject do
     [
       # Local dependency on curupira_js
       {:curupira_js, path: "../curupira_js"},
+
+      # Type-safe structs
+      {:typed_struct, "~> 0.3.0"},
 
       # Development dependencies
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},

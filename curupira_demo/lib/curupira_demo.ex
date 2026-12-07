@@ -14,13 +14,22 @@ defmodule CurupiraDemo do
   """
   @spec main() :: :ok
   def main do
-    IO.puts("Starting CurupiraDemo....") # this console.logs!
+    IO.puts("Starting CurupiraDemo! yayy")
 
-    DOM.get_by_id("CurupiraDemo")
-    |> IO.puts()
-  end
+    case DOM.get_element_by_id("CurupiraDemo") do
+      {:ok, element} ->
+        element
+        |> DOM.update(
+          inner_html: "<h1>Hello from Curupira!</h1><p>Click me!</p>",
+          on_click: fn _event -> IO.puts("Element clicked!") end,
+          class: "container",
+          style: %{"padding" => "20px", "cursor" => "pointer"}
+        )
+        |> IO.inspect()
 
-  defp setup_app do
-    
+      {:error, :not_found} ->
+        IO.puts("Element not found!")
+    end
+    :ok
   end
 end

@@ -154,16 +154,26 @@ defmodule CurupiraJS.Translator do
 
   # Assignment operator: var = value
   def translate({:=, _meta, [left, right]}) do
-    # For now, handle simple variable assignment
-    # More complex patterns would need destructuring
+    # Translate the right side first
+    js_right = translate(right)
+
     case left do
+      # Simple variable assignment: var = value
       {var, _meta, context} when is_atom(var) and (is_nil(context) or is_atom(context)) ->
-        # Simple variable assignment
-        J.assignment_expression(:"=", J.identifier(Atom.to_string(var)), translate(right))
+        J.assignment_expression(:"=", J.identifier(Atom.to_string(var)), js_right)
+
+      # Tuple pattern matching: {:ok, val} = expr
+      # Generate: const val = ((__match__ = expr).__tuple__ && __match__.values[0] === Symbol.for("ok")) ? __match__.values[1] : (() => { throw new Error("Match error") })()
+      {:{}, _, elements} ->
+        translate_pattern_assignment(elements, js_right)
+
+      # 2-tuple pattern: {key, val} = expr
+      {key, value} when not is_list(value) ->
+        translate_pattern_assignment([key, value], js_right)
 
       _ ->
         IO.warn("Unsupported assignment pattern: #{inspect(left)}")
-        J.assignment_expression(:"=", J.identifier("_"), translate(right))
+        J.assignment_expression(:"=", J.identifier("_"), js_right)
     end
   end
 
@@ -231,6 +241,76 @@ defmodule CurupiraJS.Translator do
     end
   end
 
+  # Case expressions: case value do pattern -> expr; ... end
+  # MUST come before function call pattern
+  def translate({:case, _meta, [value_expr, [do: clauses]]}) do
+    # Generate an IIFE that:
+    # 1. Evaluates the value expression
+    # 2. Tries to match each pattern
+    # 3. Returns the body of the first matching pattern
+    #
+    # JavaScript output:
+    # (() => {
+    #   const __case_value__ = value;
+    #   if (match_pattern1(__case_value__)) { return body1; }
+    #   if (match_pattern2(__case_value__)) { return body2; }
+    #   throw new Error("No case clause matched");
+    # })()
+
+    # Translate the value expression
+    js_value = translate(value_expr)
+
+    # Create variable declaration for the case value
+    case_var = "__case_value__"
+    value_decl = J.variable_declaration(
+      [J.variable_declarator(J.identifier(case_var), js_value)],
+      :const
+    )
+
+    # Translate each clause to an if statement
+    clause_stmts = Enum.map(clauses, fn {:->, _arrow_meta, [patterns, body]} ->
+      # For now, handle single pattern per clause
+      pattern = List.first(patterns)
+
+      # Generate pattern matching condition and body
+      {condition, bindings} = translate_pattern_match(pattern, case_var)
+
+      # Translate the clause body
+      js_body = translate(body)
+
+      # If we have bindings, wrap the body in a block with const declarations
+      body_stmt = if bindings == [] do
+        J.return_statement(js_body)
+      else
+        binding_decls = Enum.map(bindings, fn {var_name, var_value} ->
+          J.variable_declaration(
+            [J.variable_declarator(J.identifier(var_name), var_value)],
+            :const
+          )
+        end)
+
+        J.block_statement(binding_decls ++ [J.return_statement(js_body)])
+      end
+
+      # Create if statement for this clause
+      J.if_statement(condition, body_stmt, nil)
+    end)
+
+    # Add a throw statement at the end if no pattern matched
+    error_throw = J.throw_statement(
+      J.new_expression(
+        J.identifier("Error"),
+        [J.literal("No case clause matched")]
+      )
+    )
+
+    # Combine all statements
+    iife_body = J.block_statement([value_decl] ++ clause_stmts ++ [error_throw])
+    iife_func = J.arrow_function_expression([], [], iife_body, false, false, false)
+
+    J.call_expression(iife_func, [])
+  end
+
   # Blocks: (expr1; expr2; expr3)
   # MUST come before function call pattern because {:__block__, meta, exprs} looks like a function call
   def translate({:__block__, _meta, exprs}) when is_list(exprs) do
@@ -250,8 +330,26 @@ defmodule CurupiraJS.Translator do
         statements = multiple
         |> Enum.drop(-1)
         |> Enum.map(fn expr ->
-          # Wrap expressions in expression statements
-          J.expression_statement(translate(expr))
+          # Check if this is an assignment with pattern matching
+          case expr do
+            {:=, _, [left, _right]} when not is_tuple(left) or tuple_size(left) != 3 ->
+              # Pattern matching assignment - convert to variable declaration
+              js_expr = translate(expr)
+              # Extract variable name from assignment
+              case js_expr do
+                %{type: "AssignmentExpression", left: %{name: var_name}, right: value} ->
+                  J.variable_declaration(
+                    [J.variable_declarator(J.identifier(var_name), value)],
+                    :const
+                  )
+                _ ->
+                  J.expression_statement(js_expr)
+              end
+
+            _ ->
+              # Regular expression statement
+              J.expression_statement(translate(expr))
+          end
         end)
 
         last_expr = translate(List.last(multiple))
@@ -545,5 +643,191 @@ defmodule CurupiraJS.Translator do
     parts
     |> List.last()
     |> Atom.to_string()
+  end
+
+  # Pattern matching helper - generates condition and variable bindings
+  # Returns {condition_ast, [{var_name, value_ast}]}
+
+  # Match any value with underscore
+  defp translate_pattern_match({:_, _, _}, _case_var) do
+    # Always matches
+    {J.literal(true), []}
+  end
+
+  # Match variable (binds the value)
+  defp translate_pattern_match({var_name, _, nil}, case_var) when is_atom(var_name) do
+    # Always matches and binds the variable
+    {J.literal(true), [{Atom.to_string(var_name), J.identifier(case_var)}]}
+  end
+
+  # Match literal values
+  defp translate_pattern_match(literal, case_var) when is_binary(literal) or is_number(literal) or is_boolean(literal) or is_nil(literal) do
+    # Check for strict equality
+    condition = J.binary_expression(
+      :===,
+      J.identifier(case_var),
+      translate(literal)
+    )
+    {condition, []}
+  end
+
+  # Match atoms
+  defp translate_pattern_match(atom, case_var) when is_atom(atom) do
+    # Check for equality with Symbol.for("atom")
+    condition = J.binary_expression(
+      :===,
+      J.identifier(case_var),
+      translate(atom)
+    )
+    {condition, []}
+  end
+
+  # Match tuples: {:ok, value} or {:error, reason}
+  defp translate_pattern_match({:{}, _, elements}, case_var) do
+    translate_tuple_pattern(elements, case_var)
+  end
+
+  # Match 2-tuples (special syntax): {key, value}
+  defp translate_pattern_match({key, value}, case_var) when not is_list(value) do
+    translate_tuple_pattern([key, value], case_var)
+  end
+
+  # Match lists
+  defp translate_pattern_match(list, case_var) when is_list(list) do
+    # TODO: Implement list pattern matching
+    # For now, just check if it's an array
+    {J.call_expression(
+      J.member_expression(J.identifier("Array"), J.identifier("isArray")),
+      [J.identifier(case_var)]
+    ), []}
+  end
+
+  # Fallback for unknown patterns
+  defp translate_pattern_match(pattern, _case_var) do
+    IO.warn("Unsupported pattern in case: #{inspect(pattern)}")
+    {J.literal(false), []}
+  end
+
+  # Helper for tuple pattern matching
+  defp translate_tuple_pattern(elements, case_var) do
+    # Generate conditions and bindings for each element
+    {conditions, all_bindings} = elements
+    |> Enum.with_index()
+    |> Enum.map(fn {pattern, index} ->
+      # Access tuple element: __case_value__.values[index]
+      element_access = J.member_expression(
+        J.member_expression(J.identifier(case_var), J.identifier("values")),
+        J.literal(index),
+        true
+      )
+
+      case pattern do
+        # Underscore - ignore this element
+        {:_, _, _} ->
+          {nil, []}
+
+        # Variable binding
+        {var_name, _, nil} when is_atom(var_name) ->
+          # No condition needed, just bind the variable
+          {nil, [{Atom.to_string(var_name), element_access}]}
+
+        # Literal value
+        literal when is_binary(literal) or is_number(literal) or is_boolean(literal) or is_nil(literal) ->
+          condition = J.binary_expression(:===, element_access, translate(literal))
+          {condition, []}
+
+        # Atom
+        atom when is_atom(atom) ->
+          condition = J.binary_expression(:===, element_access, translate(atom))
+          {condition, []}
+
+        # Nested pattern
+        _ ->
+          # Create a temporary variable for nested pattern matching
+          temp_var = "__nested_#{index}__"
+          {nested_condition, nested_bindings} = translate_pattern_match(pattern, temp_var)
+
+          # Add temp variable binding
+          bindings_with_temp = [{temp_var, element_access}] ++ nested_bindings
+
+          {nested_condition, bindings_with_temp}
+      end
+    end)
+    |> Enum.unzip()
+
+    # Filter out nil conditions
+    conditions = Enum.reject(conditions, &is_nil/1)
+
+    # Flatten bindings
+    bindings = List.flatten(all_bindings)
+
+    # Check that it's a tuple and has the right length
+    is_tuple_check = J.binary_expression(
+      :===,
+      J.member_expression(J.identifier(case_var), J.identifier("__tuple__")),
+      J.literal(true)
+    )
+
+    length_check = J.binary_expression(
+      :===,
+      J.member_expression(
+        J.member_expression(J.identifier(case_var), J.identifier("values")),
+        J.identifier("length")
+      ),
+      J.literal(length(elements))
+    )
+
+    # Combine all conditions with &&
+    all_conditions = [is_tuple_check, length_check] ++ conditions
+
+    final_condition = Enum.reduce(all_conditions, fn cond, acc ->
+      J.binary_expression(:&&, acc, cond)
+    end)
+
+    {final_condition, bindings}
+  end
+
+  # Helper for pattern matching in assignments
+  # {:ok, val} = expr  ->  const val = (__match__ => __match__.__tuple__ && __match__.values[0] === Symbol.for("ok") ? __match__.values[1] : throw new Error("Match error"))(expr)
+  defp translate_pattern_assignment(elements, js_right) do
+    # Generate pattern matching code
+    {condition, bindings} = translate_tuple_pattern(elements, "__match__")
+
+    # Extract variable assignments from bindings
+    var_names = Enum.map(bindings, fn {var_name, _} -> var_name end)
+    |> Enum.reject(fn name -> String.starts_with?(name, "__") end)
+
+    if length(var_names) == 1 do
+      # Single variable: {:ok, val} = expr
+      # Generate: const val = ((__match__) => { if (condition) return __match__.values[1]; throw new Error("Match error"); })(expr)
+      [var_name] = var_names
+      binding = Enum.find(bindings, fn {name, _} -> name == var_name end)
+      {^var_name, value_access} = binding
+
+      # Create IIFE: ((__match__) => { if (condition) return value; throw error; })(expr)
+      iife_param = J.identifier("__match__")
+
+      # if (condition) return value;
+      return_stmt = J.return_statement(value_access)
+      if_stmt = J.if_statement(condition, return_stmt, nil)
+
+      # throw new Error("Match error")
+      throw_stmt = J.throw_statement(
+        J.new_expression(J.identifier("Error"), [J.literal("Match error")])
+      )
+
+      iife_body = J.block_statement([if_stmt, throw_stmt])
+      iife_func = J.arrow_function_expression([iife_param], [], iife_body, false, false, false)
+
+      # Call IIFE with the right-side expression
+      iife_call = J.call_expression(iife_func, [js_right])
+
+      # Assign to the variable
+      J.assignment_expression(:"=", J.identifier(var_name), iife_call)
+    else
+      # Multiple variables - would need more complex destructuring
+      IO.warn("Pattern assignment with multiple variables not yet fully supported")
+      J.assignment_expression(:"=", J.identifier("_"), js_right)
+    end
   end
 end

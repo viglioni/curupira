@@ -204,7 +204,7 @@ defmodule CurupiraJS.FFI do
     spec_ast = build_spec_ast(name, arg_types, return_type)
 
     # Generate argument variables
-    arg_vars = for i <- 0..(length(args) - 1), do: Macro.var(:"arg#{i}", Elixir)
+    arg_vars = for i <- Range.new(0, length(args) - 1, 1), do: Macro.var(:"arg#{i}", Elixir)
 
     quote do
       # Store FFI function metadata
